@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { buildRegistration, assertRegistered, RegistrationMismatch, PREDICTIONS } from "../src/register.mjs";
+import { buildRegistration, assertRegistered, RegistrationMismatch, PREDICTIONS, DECISION_RULE } from "../src/register.mjs";
 import { loadItems } from "../src/inputs.mjs";
 
 const FIX = join(dirname(fileURLToPath(import.meta.url)), "fixtures/audit");
@@ -28,7 +28,10 @@ test("the registration carries P1-P4 with the spec's thresholds verbatim", () =>
   rmSync(d, { recursive: true });
   assert.deepEqual(reg.predictions.map((p) => p.id), ["P1", "P2", "P3", "P4"]);
   assert.equal(reg.predictions[0].confirmedIf,
-    'pooled (uap + otel-go) observed "Sonnet alone" count is inside or below the 95% interval of the noise expectation');
+    "pooled (uap + otel-go): Sonnet's excess \"alone\" count is not credibly larger than both gemma's and Qwen4's (the 95% paired-bootstrap interval of Sonnet's excess minus gemma's, or of Sonnet's minus Qwen4's, reaches 0 or below)");
+  assert.match(reg.predictions[2].confirmedIf, /pass-1 verdicts/);
+  assert.match(reg.predictions[3].confirmedIf, /pass-1 canary accuracy/);
+  assert.match(reg.decisionRule, /paired bootstrap/);
   assert.equal(reg.predictions[3].source, "mine: the capability gap should show here");
   assert.deepEqual(reg.counts, { demo: { replies: 4, canaries: 2 } });
   assert.equal(reg.judges.sonnet.model, "claude-sonnet-x");
@@ -86,4 +89,11 @@ test("when the GGUF's defaults differ from Google's, the GGUF wins and the note 
   const { sampling, note } = gemmaSamplingFrom(props);
   assert.equal(sampling.temperature, 0.8);
   assert.match(note, /temperature.*top_k.*min_p/);
+});
+
+test("every registered threshold and the decision rule appear verbatim in the spec", async () => {
+  const { readFileSync } = await import("node:fs");
+  const spec = readFileSync(new URL("../docs/superpowers/specs/2026-12-16-crossjudge-design.md", import.meta.url), "utf8").replace(/\s+/g, " ");
+  for (const p of PREDICTIONS) assert.ok(spec.includes(p.confirmedIf), `${p.id} threshold not in the spec`);
+  assert.ok(spec.includes(DECISION_RULE), "decision rule not in the spec");
 });

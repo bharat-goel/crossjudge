@@ -28,7 +28,7 @@ const build = (L) => buildReport({ registration, ledgers: L, items, verdictsFn, 
 
 test("sections appear in the spec's goal order", async () => {
   const md = await build(ledgers());
-  const order = ["## 1. Canary accuracy", "## 2. Agreement", "## 3. Sonnet alone", "## 4. Skill verdicts", "## 5. Predictions", "## Caveats"];
+  const order = ["## 1. Canary accuracy", "## 2. Agreement", "## 3. Who stands alone", "## 4. Skill verdicts", "## 5. Predictions", "## Caveats"];
   const at = order.map((h) => md.indexOf(h));
   assert.ok(at.every((x) => x >= 0), JSON.stringify(at));
   assert.deepEqual([...at].sort((a, b) => a - b), at);
@@ -43,7 +43,7 @@ test("when everyone agrees, P1 and P2 are HIT", async () => {
 test("outside judges consistently agreeing against Sonnet on 12 replies makes P1 a MISS", async () => {
   const md = await build(ledgers((judge, pass, it) => judge !== "sonnet" && it.kind === "reply" && it.suite === "uap-release-analyzer" && it.rep < 12));
   assert.match(md, /\| P1 \|[^\n]*\| MISS \|/);
-  assert.match(md, /observed 12/);
+  assert.match(md, /\| pooled \| 12 \/ 0\.0;/);
 });
 
 test("a missing gemma pass-2 item refuses, naming it", () => {
@@ -86,4 +86,20 @@ test("I2: the report counts ambiguous records whose last-match verdict differs",
   L["gemma|1"][0] = { ...L["gemma|1"][0], ambiguous: true, lastVerdict: !L["gemma|1"][0].verdict };
   const md = await build(L);
   assert.match(md, /gemma pass 1:[^;]*1 ambiguous \(1 would flip on the last VERDICT\)/);
+});
+
+test("C3: all three judges stably alone at the same rate is a P1 HIT (generic disagreement, not family bias)", async () => {
+  const reps = items.filter((i) => i.kind === "reply" && i.suite !== "cds-code");
+  const slice = (k) => new Set(reps.filter((_, i) => i % 10 === k).map((i) => i.id));
+  const own = { sonnet: slice(0), gemma: slice(1), qwen4: slice(2) };
+  // Sonnet's stable quirk must also be in its recorded pass 1, which comes from the items.
+  const items2 = items.map((it) => own.sonnet.has(it.id) ? { ...it, sonnetRecorded: !it.sonnetRecorded } : it);
+  const L = ledgers((judge, pass, it) => own[judge].has(it.id));
+  const md = await buildReport({ registration, ledgers: L, items: items2, verdictsFn, B: 200 });
+  assert.match(md, /\| P1 \|[^\n]*\| HIT \|/);
+});
+
+test("the caveats state the alone test's measured power, so a HIT is not read as 'no bias at all'", async () => {
+  const md = await build(ledgers());
+  assert.match(md, /31% of the time/);
 });

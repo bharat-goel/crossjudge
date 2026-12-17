@@ -7,25 +7,27 @@ import { LOCAL } from "./local.mjs";
 /** The spec's Predictions table, verbatim. */
 export const PREDICTIONS = [
   { id: "P1", text: "Sonnet's disagreements with outside judges are noise, not family bias",
-    confirmedIf: 'pooled (uap + otel-go) observed "Sonnet alone" count is inside or below the 95% interval of the noise expectation',
+    confirmedIf: "pooled (uap + otel-go): Sonnet's excess \"alone\" count is not credibly larger than both gemma's and Qwen4's (the 95% paired-bootstrap interval of Sonnet's excess minus gemma's, or of Sonnet's minus Qwen4's, reaches 0 or below)",
     source: "user" },
   { id: "P2", text: "No arm-specific Sonnet bias",
     confirmedIf: "the same holds separately for control and for treatment",
     source: 'user, by implication: a bias in one arm is what would make Sonnet "not fine" for a delta' },
   { id: "P3", text: "No audit verdict flips",
-    confirmedIf: "each skill's verdict (holds / not reproduced) is the same under gemma and under Qwen4 as under Sonnet",
+    confirmedIf: "each skill's verdict (holds / not reproduced), from each judge's pass-1 verdicts, is the same under gemma and under Qwen4 as under Sonnet",
     source: "user, by implication" },
   { id: "P4", text: "Sonnet is the most accurate judge on canaries",
-    confirmedIf: "Sonnet's canary accuracy is at least each local judge's (point estimate)",
+    confirmedIf: "Sonnet's pass-1 canary accuracy is at least each local judge's pass-1 canary accuracy (point estimate)",
     source: "mine: the capability gap should show here" },
 ];
 
 export const DECISION_RULE =
-  "For each judge, its self-disagreement rate (pass 1 vs pass 2) is its noise rate. Assuming the three judges " +
-  "err independently at those rates, compute the expected number of \"Sonnet alone\" replies: both outside judges " +
-  "agree and Sonnet differs. Compare the observed count to that expectation with a 95% bootstrap interval over " +
-  "replies. Observed above the interval = evidence of Claude-specific grading. Inside it = not distinguishable " +
-  "from noise. Same test split by arm.";
+  "A judge stands alone on a reply when the other two judges agree with each other and it differs. For each judge, " +
+  "its self-disagreement rate (pass 1 vs pass 2) is its noise rate; assuming the three judges err independently at " +
+  "those rates, compute each judge's expected alone count, and its excess: observed minus expected. Every judge has " +
+  "stable quirks that self-disagreement cannot see, so an excess alone is not evidence about the Claude family. " +
+  "Claude-specific grading = Sonnet's excess is larger than both gemma's and Qwen4's, each difference with a 95% " +
+  "paired bootstrap interval over replies (every draw recomputes all observed counts, noise rates and expectations) " +
+  "whose lower bound is above 0. Otherwise not distinguishable from generic judge disagreement. Same test split by arm.";
 
 export class RegistrationMismatch extends Error {}
 

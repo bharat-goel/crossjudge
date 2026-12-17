@@ -20,8 +20,8 @@ or ordinary judge noise?**
 2. How often each pair of judges agrees, against how often each judge agrees **with itself**
    on a second pass. Without that noise floor, a disagreement rate means nothing.
 3. **The entry-3 signal:** replies where the two outside judges agree with each other and
-   Sonnet stands alone. Count them, give their direction (Sonnet more lenient or stricter),
-   and check whether it depends on the arm. A Sonnet bias that is the same in both arms
+   Sonnet stands alone, beside how often each outside judge stands alone. Count them, give
+   their direction (Sonnet more lenient or stricter), and check whether it depends on the arm. A Sonnet bias that is the same in both arms
    cancels out of the delta; one that differs by arm moves the delta.
 4. Each skill's delta and verdict (claim holds / not reproduced) recomputed under each
    judge, so it is visible whether any audit conclusion depends on which judge graded it.
@@ -113,13 +113,16 @@ paid Sonnet calls (~$11 at nullbench's $0.02/call estimate).
 
 ## Settled after the builder check (my calls)
 
-- **The entry-3 decision rule.** For each judge, its self-disagreement rate (pass 1 vs pass 2)
-  is its noise rate. Assuming the three judges err independently at those rates, compute
-  the expected number of "Sonnet alone" replies: both outside judges agree and Sonnet
-  differs. Compare the observed count to that expectation with a 95% bootstrap interval
-  over replies. Observed above the interval = evidence of Claude-specific grading. Inside it
-  = not distinguishable from noise. Same test split by arm: an excess in one arm only is
-  the case that moves a delta.
+- **The entry-3 decision rule** (revised 2026-12-17, before registration, after the final
+  review showed the first version could not tell Claude bias from any judge's stable quirks).
+  A judge stands alone on a reply when the other two judges agree with each other and it differs. For each judge, its self-disagreement rate (pass 1 vs pass 2) is its noise rate; assuming the three judges err independently at those rates, compute each judge's expected alone count, and its excess: observed minus expected. Every judge has stable quirks that self-disagreement cannot see, so an excess alone is not evidence about the Claude family. Claude-specific grading = Sonnet's excess is larger than both gemma's and Qwen4's, each difference with a 95% paired bootstrap interval over replies (every draw recomputes all observed counts, noise rates and expectations) whose lower bound is above 0. Otherwise not distinguishable from generic judge disagreement. Same test split by arm.
+  An excess in one arm only is the case that moves a delta.
+  Measured by simulation (`scripts/sim-alone-rule.mjs`, 260 replies, 200 runs each): it
+  calls Claude-specific grading in at most 1% of runs under every no-bias case tried (pure
+  noise, equal stable quirks, shared hard items, quirkier local judges); the first version
+  called it in 99.5% with equal stable quirks. Power is the price: a Sonnet-only blind spot
+  of 12% against the others' 6% is caught 31% of the time, 18% against 6% 76.5%. A HIT
+  rules out a large Claude-specific effect, not a small one, and the report says so.
 - **Sonnet's canaries are judged twice, fresh.** The published counts (uap 34/38, cds-code
   23/26, otel-go 9/10) are a reference: the new accuracy is reported beside them and any
   difference is stated, not reconciled away. `uap-release-analyzer/canary-diagnostic.json`
@@ -152,10 +155,10 @@ unchanged, with a hash of the inputs, before the first judge call.
 
 | # | Prediction | Counts as confirmed if | Source |
 |---|---|---|---|
-| P1 | Sonnet's disagreements with outside judges are noise, not family bias | pooled (uap + otel-go) observed "Sonnet alone" count is inside or below the 95% interval of the noise expectation | user |
+| P1 | Sonnet's disagreements with outside judges are noise, not family bias | pooled (uap + otel-go): Sonnet's excess "alone" count is not credibly larger than both gemma's and Qwen4's (the 95% paired-bootstrap interval of Sonnet's excess minus gemma's, or of Sonnet's minus Qwen4's, reaches 0 or below) | user |
 | P2 | No arm-specific Sonnet bias | the same holds separately for control and for treatment | user, by implication: a bias in one arm is what would make Sonnet "not fine" for a delta |
-| P3 | No audit verdict flips | each skill's verdict (holds / not reproduced) is the same under gemma and under Qwen4 as under Sonnet | user, by implication |
-| P4 | Sonnet is the most accurate judge on canaries | Sonnet's canary accuracy is at least each local judge's (point estimate) | mine: the capability gap should show here |
+| P3 | No audit verdict flips | each skill's verdict (holds / not reproduced), from each judge's pass-1 verdicts, is the same under gemma and under Qwen4 as under Sonnet | user, by implication |
+| P4 | Sonnet is the most accurate judge on canaries | Sonnet's pass-1 canary accuracy is at least each local judge's pass-1 canary accuracy (point estimate) | mine: the capability gap should show here |
 
 A miss on any of them is published as a miss, the same as skill-audit's MISS rows.
 

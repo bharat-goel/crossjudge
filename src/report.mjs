@@ -100,21 +100,26 @@ export async function buildReport({ registration, ledgers, items, verdictsFn = s
   w();
 
   // 3. Sonnet alone
-  w("## 3. Sonnet alone");
+  w("## 3. Who stands alone");
   w();
   w(registration.decisionRule ?? "");
   w();
-  w("| Replies | Observed | Expected from noise (95%) | Excess | Sonnet PASS / FAIL when alone |");
-  w("|---|---|---|---|---|");
+  w("Each cell: observed / expected from noise, then observed minus expected with its 95% interval. The last columns compare Sonnet's excess with each other judge's (paired bootstrap).");
+  w();
+  w("| Replies | Sonnet alone | gemma alone | Qwen4 alone | Sonnet − gemma | Sonnet − Qwen4 | Claude-specific | Sonnet PASS / FAIL when alone |");
+  w("|---|---|---|---|---|---|---|---|");
   const pooled = replies.filter((i) => POOLED.includes(i.suite));
   const alone = {};
+  const cell = (r) => `${r.observed} / ${num(r.expected, 1)}; ${num(r.excess, 1)} [${num(r.lo, 1)}, ${num(r.hi, 1)}]`;
+  const diff = (d) => `${num(d.point, 1)} [${num(d.lo, 1)}, ${num(d.hi, 1)}]`;
   for (const [name, its] of [["pooled", pooled], ["control", pooled.filter((i) => i.cond === "control")], ["treatment", pooled.filter((i) => i.cond === "treatment")], ["cds-code (separate)", replies.filter((i) => SEPARATE.includes(i.suite))]]) {
     if (!its.length) continue;
     const r = aloneTest({ sonnet: [V["sonnet|1"], V["sonnet|2"]], gemma: [V["gemma|1"], V["gemma|2"]], qwen4: [V["qwen4|1"], V["qwen4|2"]], itemIds: its.map((i) => i.id), B, seed });
     alone[name] = r;
-    w(`| ${name} | observed ${r.observed} | ${num(r.expected, 1)} [${num(r.lo, 1)}, ${num(r.hi, 1)}] | ${r.excess ? "**yes**" : "no"} | ${r.direction.sonnetPass} / ${r.direction.sonnetFail} |`);
+    const S = r.judges.sonnet;
+    w(`| ${name} | ${cell(S)} | ${cell(r.judges.gemma)} | ${cell(r.judges.qwen4)} | ${diff(r.vs.gemma)} | ${diff(r.vs.qwen4)} | ${r.claudeSpecific ? "**yes**" : "no"} | ${S.direction.pass} / ${S.direction.fail} |`);
   }
-  if (alone.pooled) w(`\nNoise rates (pooled): Sonnet ${num(alone.pooled.rates.sonnet, 3)}, gemma ${num(alone.pooled.rates.gemma, 3)}, Qwen4 ${num(alone.pooled.rates.qwen4, 3)}.`);
+  if (alone.pooled) w(`\nNoise rates (pooled; 0.500 means the judge disagreed with itself at least half the time): Sonnet ${num(alone.pooled.rates.sonnet, 3)}, gemma ${num(alone.pooled.rates.gemma, 3)}, Qwen4 ${num(alone.pooled.rates.qwen4, 3)}.`);
   w();
 
   // 4. Skill verdicts
@@ -143,8 +148,8 @@ export async function buildReport({ registration, ledgers, items, verdictsFn = s
   w("| # | Prediction | Confirmed if | Result |");
   w("|---|---|---|---|");
   const hit = {
-    P1: alone.pooled ? !alone.pooled.excess : undefined,
-    P2: alone.control && alone.treatment ? !alone.control.excess && !alone.treatment.excess : undefined,
+    P1: alone.pooled ? !alone.pooled.claudeSpecific : undefined,
+    P2: alone.control && alone.treatment ? !alone.control.claudeSpecific && !alone.treatment.claudeSpecific : undefined,
     P3: flips === 0,
     P4: acc["sonnet|1"] >= acc["gemma|1"] && acc["sonnet|1"] >= acc["qwen4|1"],
   };
@@ -157,6 +162,7 @@ export async function buildReport({ registration, ledgers, items, verdictsFn = s
   w("- Both local judges are much smaller than Sonnet. Outside judges agreeing against Sonnet is a pattern, not proof Sonnet was wrong; canaries are the only ground truth.");
   w("- Sonnet judged through the `claude` CLI, which carries Claude Code's own system prompt. The local judges got the identical judge prompt with no system prompt. That difference cannot be removed.");
   w("- Reasoning was off for every judge.");
+  w("- The alone test is built not to cry wolf: in simulation at 260 replies it called Claude-specific grading in at most 1% of runs when no judge family was favoured, including when every judge had stable quirks of its own. The price is power: a Sonnet blind spot twice as large as the other judges' (12% of replies vs 6%) was caught only 31% of the time, three times as large (18%) 76.5% of the time. A HIT on P1 or P2 rules out a large Claude-specific effect, not a small one.");
   w("- The audit did not record Sonnet's full model ID, so Sonnet's self-agreement (recorded pass 1 vs a new pass 2) measures drift plus noise, not noise alone.");
   const flags = JUDGES.flatMap((judge) => [1, 2].map((pass) => {
     const rs = ledgers[`${judge}|${pass}`] ?? [];
