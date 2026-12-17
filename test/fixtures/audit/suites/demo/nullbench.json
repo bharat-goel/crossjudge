@@ -1,0 +1,3 @@
+{ "model": "sonnet", "judge_model": "sonnet", "reps": 2,
+  "tasks": [ { "id": "t-sig", "file": "tasks/t-sig.json", "kind": "signal", "predict": "helps" },
+             { "id": "audit-harm-routine", "file": "tasks/audit-harm-routine.json", "kind": "harm", "predict": "no-effect" } ] }
