@@ -2,21 +2,21 @@
 
 const shared = (a, b) => [...a.keys()].filter((k) => b.has(k));
 
-export function agreement(a, b) {
-  const ks = shared(a, b);
-  return ks.filter((k) => a.get(k) === b.get(k)).length / ks.length;
-}
+/** Agreement over a list of ids; a repeated id (a bootstrap draw) counts once per occurrence. */
+export const agreementOn = (a, b, ids) => ids.filter((k) => a.get(k) === b.get(k)).length / ids.length;
 
-/** Cohen's kappa; undefined when chance agreement is 1 (a class empty in both), never NaN. */
-export function kappa(a, b) {
-  const ks = shared(a, b);
-  const n = ks.length;
-  const po = ks.filter((k) => a.get(k) === b.get(k)).length / n;
-  const pa = ks.filter((k) => a.get(k)).length / n;
-  const pb = ks.filter((k) => b.get(k)).length / n;
+/** Cohen's kappa over a list of ids; undefined when chance agreement is 1 (a class empty in both), never NaN. */
+export function kappaOn(a, b, ids) {
+  const n = ids.length;
+  const po = agreementOn(a, b, ids);
+  const pa = ids.filter((k) => a.get(k)).length / n;
+  const pb = ids.filter((k) => b.get(k)).length / n;
   const pe = pa * pb + (1 - pa) * (1 - pb);
   return pe === 1 ? undefined : (po - pe) / (1 - pe);
 }
+
+export const agreement = (a, b) => agreementOn(a, b, shared(a, b));
+export const kappa = (a, b) => kappaOn(a, b, shared(a, b));
 
 export function mulberry32(seed) {
   let t = seed >>> 0;

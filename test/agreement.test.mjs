@@ -36,3 +36,11 @@ test("bootstrap is reproducible for a fixed seed and brackets the point estimate
   assert.ok(a.lo <= a.point && a.point <= a.hi);
   assert.equal(a.point, mean(ids));
 });
+
+import { agreementOn, kappaOn } from "../src/analysis/agreement.mjs";
+
+test("agreementOn and kappaOn count a repeated id (a bootstrap draw) once per occurrence", () => {
+  const a = m([T, F, T, F]), b = m([T, F, F, F]);
+  assert.equal(agreementOn(a, b, ["i0", "i2", "i2"]), 1 / 3);
+  assert.equal(kappaOn(a, b, ["i0", "i1", "i2", "i3"]), kappa(a, b));
+});
