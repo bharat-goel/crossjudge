@@ -1,0 +1,5 @@
+{ "stamp": "R1", "hash": "x", "klass": "EXPLORATORY", "requested": {}, "records": [
+  { "task": "t-sig", "cond": "control", "rep": 1, "pass": false, "failed": false, "why": "judge: no" },
+  { "task": "t-sig", "cond": "treatment", "rep": 1, "pass": true, "failed": false, "why": "judge: yes" },
+  { "task": "audit-harm-routine", "cond": "control", "rep": 1, "pass": true, "failed": false, "why": "judge: yes" },
+  { "task": "audit-harm-routine", "cond": "treatment", "rep": 1, "pass": true, "failed": false, "why": "judge: yes" } ] }

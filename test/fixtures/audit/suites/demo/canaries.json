@@ -1,0 +1,1 @@
+{"t-sig":[{"label":"good","reply":"canary good","expect":"PASS"},{"label":"bad","reply":"canary bad","expect":"FAIL"}]}

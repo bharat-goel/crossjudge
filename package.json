@@ -1,0 +1,14 @@
+{
+  "name": "crossjudge",
+  "version": "0.1.0",
+  "description": "Re-grade skill-audit's replies with judges from other model families, and measure where Sonnet stands alone",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "bin": {
+    "crossjudge-register": "./bin/crossjudge-register.mjs",
+    "crossjudge-run": "./bin/crossjudge-run.mjs",
+    "crossjudge-report": "./bin/crossjudge-report.mjs"
+  },
+  "scripts": { "test": "node --test 'test/*.test.mjs'" }
+}
