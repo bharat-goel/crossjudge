@@ -69,3 +69,21 @@ test("ledger duplicates and skipped lines are reported per pass", async () => {
     ledgerStats: { "gemma|2": { duplicates: 3, skippedLines: 1 } } });
   assert.match(md, /gemma pass 2:[^;]*3 duplicate records ignored, 1 truncated line skipped/);
 });
+
+test("I5: canary accuracy and agreement are also shown per suite, beside the published Sonnet counts", async () => {
+  const md = await build(ledgers());
+  assert.match(md, /\| sonnet \| 1 \| uap-release-analyzer \| 6\/6 \|[^\n]*\| 34\/38 \|/);
+  assert.match(md, /### uap-release-analyzer, n = 40/);
+});
+
+test("I5: harm checks appear in the skill verdicts table", async () => {
+  const md = await build(ledgers());
+  assert.match(md, /\| Harm control \| Harm treatment \|/);
+});
+
+test("I2: the report counts ambiguous records whose last-match verdict differs", async () => {
+  const L = ledgers();
+  L["gemma|1"][0] = { ...L["gemma|1"][0], ambiguous: true, lastVerdict: !L["gemma|1"][0].verdict };
+  const md = await build(L);
+  assert.match(md, /gemma pass 1:[^;]*1 ambiguous \(1 would flip on the last VERDICT\)/);
+});

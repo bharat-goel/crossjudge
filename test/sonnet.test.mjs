@@ -69,3 +69,9 @@ test("an API error printed with exit 0 is never treated as an answer", async () 
   const r = await callSonnet({ prompt: "p", modelId: "claude-sonnet-x" });
   assert.equal(r.ok, false);
 });
+
+test("I6: a verdict whose REASON mentions HTTP 429 or a rate limit is an answer, not a usage limit", async () => {
+  process.env.STUB_MODE = "verdict-mentions-429";
+  const r = await callSonnet({ prompt: "p", modelId: "claude-sonnet-x" });
+  assert.equal(r.ok, true);
+});

@@ -118,3 +118,13 @@ test("Sonnet pass 1 judges only the canaries (its reply verdicts are the recorde
   } finally { await s.close(); rmSync(d, { recursive: true }); }
 });
 
+
+test("I4: a judge client that throws is a clean stop with a message, not a crash", async () => {
+  const { d, p } = ledger();
+  try {
+    const r = await runPass({ judge: "gemma", pass: 1, items: items(), ledgerPath: p, model: "m", delays: NO_WAIT, quiet: true,
+      call: async () => { throw new Error("boom"); } });
+    assert.equal(r.code, 1);
+    assert.match(r.message, /boom/);
+  } finally { rmSync(d, { recursive: true }); }
+});

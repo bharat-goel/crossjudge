@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { callLocal } from "../src/local.mjs";
+import { callLocal, assertServed } from "../src/local.mjs";
 import { toRecord, buildPrompt } from "../src/record.mjs";
 import { nb } from "../src/nullbench.mjs";
 import { loadItems, taskSpec } from "../src/inputs.mjs";
@@ -105,16 +105,46 @@ test("reasoning is switched off per request (gemma 4 otherwise spends the whole 
   } finally { await s.close(); }
 });
 
-test("an answer cut off at the token limit is recorded as truncated", async () => {
+test("C2: assertServed refuses when the server has a different model loaded", async () => {
+  const s = await stub(() => {});
+  await s.close();
+  const server = createServer((req, res) => { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ data: [{ id: "gemma" }] })); });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const url = `http://127.0.0.1:${server.address().port}/v1/chat/completions`;
+  try {
+    await assert.doesNotReject(assertServed(url, "gemma"));
+    await assert.rejects(assertServed(url, "qwen4"), /serving "gemma", not "qwen4"/);
+  } finally { await new Promise((r) => server.close(r)); }
+});
+
+test("I3: an empty 200 answer is not an answer: retryable, never a verdict", async () => {
   const s = await stub((body, req, res) => {
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ choices: [{ finish_reason: "length", message: { content: "" } }] }));
   });
   try {
     const r = await callLocal({ url: s.url, prompt: "p", sampling: {} });
-    assert.equal(r.finish, "length");
-    const rec = toRecord({ ...base, out: r.out, finish: r.finish });
-    assert.equal(rec.truncated, true);
-    assert.equal(rec.unparsed, true);
+    assert.deepEqual([r.ok, r.fatal], [false, false]);
+    assert.match(r.error, /empty answer.*length/);
   } finally { await s.close(); }
+});
+
+test("I4: a server that dies mid-body is a fatal stop, not a thrown exception", async () => {
+  const s = await stub((body, req, res) => { res.writeHead(200, { "content-type": "application/json" }); res.write('{"choi'); req.socket.destroy(); });
+  try {
+    const r = await callLocal({ url: s.url, prompt: "p", sampling: {} });
+    assert.deepEqual([r.ok, r.fatal], [false, true]);
+  } finally { await s.close(); }
+});
+
+test("I2: a preamble or a second VERDICT is flagged, with the last-match verdict kept beside the scored one", () => {
+  const r1 = toRecord({ ...base, out: "<think>maybe VERDICT: PASS?</think>\nVERDICT: FAIL\nREASON: x" });
+  assert.equal(r1.verdict, true);
+  assert.equal(r1.lastVerdict, false);
+  assert.equal(r1.ambiguous, true);
+  const r2 = toRecord({ ...base, out: "Format: VERDICT: PASS or FAIL\nVERDICT: FAIL\nREASON: y" });
+  assert.equal(r2.ambiguous, true);
+  const r3 = toRecord({ ...base, out: "VERDICT: PASS\nREASON: ok" });
+  assert.equal(r3.ambiguous, false);
+  assert.equal(r3.lastVerdict, true);
 });

@@ -51,19 +51,23 @@ export async function buildReport({ registration, ledgers, items, verdictsFn = s
   // 1. Canaries
   w("## 1. Canary accuracy");
   w();
-  w("| Judge | Pass | Correct | Accuracy (95% Wilson) |");
-  w("|---|---|---|---|");
+  w("| Judge | Pass | Suite | Correct | Accuracy (95% Wilson) | Published Sonnet (audit) |");
+  w("|---|---|---|---|---|---|");
   const acc = {};
+  const suitesWithCanaries = [...new Set(canaries.map((c) => c.suite))];
   for (const judge of JUDGES) for (const pass of [1, 2]) {
     const m = V[`${judge}|${pass}`];
-    const k = canaries.filter((c) => m.get(c.id) === (c.expect === "PASS")).length;
-    const n = canaries.length;
-    acc[`${judge}|${pass}`] = k / n;
-    const wi = nb.wilson(k, n);
-    w(`| ${judge} | ${pass} | ${k}/${n} | ${pct(k / n)} [${pct(wi.lo)}, ${pct(wi.hi)}] |`);
+    for (const suite of [...suitesWithCanaries, "all"]) {
+      const cs = suite === "all" ? canaries : canaries.filter((c) => c.suite === suite);
+      const k = cs.filter((c) => m.get(c.id) === (c.expect === "PASS")).length;
+      const n = cs.length;
+      if (suite === "all") acc[`${judge}|${pass}`] = k / n;
+      const wi = nb.wilson(k, n);
+      const pub = judge === "sonnet" && PUBLISHED_SONNET_CANARIES[suite] ? PUBLISHED_SONNET_CANARIES[suite].join("/") : "";
+      w(`| ${judge} | ${pass} | ${suite} | ${k}/${n} | ${pct(k / n)} [${pct(wi.lo)}, ${pct(wi.hi)}] | ${pub} |`);
+    }
   }
-  const pub = Object.entries(PUBLISHED_SONNET_CANARIES).filter(([s]) => canaries.some((c) => c.suite === s));
-  if (pub.length) w(`\nPublished Sonnet canary results from the audit, for reference: ${pub.map(([s, [k, n]]) => `${s} ${k}/${n}`).join(", ")}.`);
+  w("\nThe audit published Sonnet's canary totals only; a difference from the new count is reported, not reconciled.");
   w();
 
   // 2. Agreement
@@ -72,6 +76,7 @@ export async function buildReport({ registration, ledgers, items, verdictsFn = s
   w("Off-diagonal: pass-1 agreement between two judges, then κ. Diagonal: the judge against itself (pass 1 vs pass 2), its noise floor. 95% bootstrap intervals over replies.");
   const strata = [
     [`uap-release-analyzer + otel-go (pooled)`, replies.filter((i) => POOLED.includes(i.suite))],
+    ...POOLED.map((s) => [s, replies.filter((i) => i.suite === s)]),
     [`cds-code (separate: most replies contain no code)`, replies.filter((i) => SEPARATE.includes(i.suite))],
   ];
   for (const [name, its] of strata) {
@@ -117,15 +122,15 @@ export async function buildReport({ registration, ledgers, items, verdictsFn = s
   w();
   w("Each suite's registered rule from skill-audit, unchanged, applied to each judge's pass-1 verdicts.");
   w();
-  w("| Suite | Judge | Control | Treatment | 95% CI (pp) | Verdict | Differs from audit |");
-  w("|---|---|---|---|---|---|---|");
+  w("| Suite | Judge | Control | Treatment | 95% CI (pp) | Verdict | Differs from audit | Harm control | Harm treatment |");
+  w("|---|---|---|---|---|---|---|---|---|");
   const base = Object.fromEntries((await verdictsFn(V["sonnet|1"], { items })).map((v) => [v.suite, v.verdict]));
   let flips = 0;
   for (const judge of JUDGES) {
     for (const v of await verdictsFn(V[`${judge}|1`], { items })) {
       const differs = v.verdict !== base[v.suite];
       if (differs && judge !== "sonnet") flips++;
-      w(`| ${v.suite} | ${judge} | ${v.kC}/${v.nC} | ${v.kT}/${v.nT} | [${num(v.lo, 1)}, ${num(v.hi, 1)}] | ${v.verdict} | ${differs ? "**yes**" : "no"} |`);
+      w(`| ${v.suite} | ${judge} | ${v.kC}/${v.nC} | ${v.kT}/${v.nT} | [${num(v.lo, 1)}, ${num(v.hi, 1)}] | ${v.verdict} | ${differs ? "**yes**" : "no"} | ${v.harm.kC}/${v.harm.nC} | ${v.harm.kT}/${v.harm.nT} |`);
     }
   }
   w();
@@ -156,7 +161,10 @@ export async function buildReport({ registration, ledgers, items, verdictsFn = s
   const flags = JUDGES.flatMap((judge) => [1, 2].map((pass) => {
     const rs = ledgers[`${judge}|${pass}`] ?? [];
     const st = ledgerStats[`${judge}|${pass}`] ?? { duplicates: 0, skippedLines: 0 };
+    const amb = rs.filter((r) => r.ambiguous);
+    const flip = amb.filter((r) => r.lastVerdict !== null && r.lastVerdict !== undefined && r.lastVerdict !== r.verdict).length;
     return `${judge} pass ${pass}: ${rs.filter((r) => r.unparsed).length} unparsed, ${rs.filter((r) => r.thinking).length} with reasoning text, ` +
+      `${amb.length} ambiguous (${flip} would flip on the last VERDICT), ` +
       `${rs.filter((r) => r.truncated).length} truncated, ${st.duplicates} duplicate records ignored, ${st.skippedLines} truncated line skipped`;
   }));
   w(`- Per pass: ${flags.join("; ")}.`);

@@ -31,7 +31,10 @@ export async function resolveSonnetId() {
 export async function callSonnet({ prompt, modelId }) {
   const t0 = Date.now();
   const { out, err, code } = await inTempDir((cwd) => nb.invoke({ prompt, cwd, model: modelId }));
-  if (FATAL.test(out) || FATAL.test(err)) return { ok: false, error: (out || err).slice(0, 200), fatal: true };
+  // Only look for a limit where the CLI reports one: stderr, or an output that is not a
+  // verdict. A judge REASON may legitimately discuss HTTP 429 or rate limits.
+  const answered = code === 0 && /VERDICT:/i.test(out);
+  if (FATAL.test(err) || (!answered && FATAL.test(out))) return { ok: false, error: (out || err).slice(0, 200), fatal: true };
   if (code !== 0 || !out || NOT_AN_ANSWER.test(out)) return { ok: false, error: `exit ${code}: ${(err || out).slice(0, 200)}`, fatal: false };
   return { ok: true, out, finish: null, latencyMs: Date.now() - t0 };
 }

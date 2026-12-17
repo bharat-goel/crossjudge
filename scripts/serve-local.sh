@@ -9,7 +9,7 @@ BIN=~/.lmstudio/extensions/backends/llama.cpp-mac-arm64-apple-metal-advsimd-2.86
 if curl -s -m 2 localhost:1234/v1/models >/dev/null 2>&1; then
   echo "LM Studio's server is answering on :1234. Quit LM Studio first (one model in memory at a time)." >&2; exit 1
 fi
-COMMON=(-c 8192 -fa on --jinja --load-mode mmap --host 127.0.0.1 --port 8771)
+COMMON=(-c 8192 -fa on --jinja --load-mode mmap --host 127.0.0.1 --port 8771 --alias $J)
 case $J in
   gemma) ARGS=(-m ~/.lmstudio/models/lmstudio-community/gemma-4-12B-it-QAT-GGUF/gemma-4-12B-it-QAT-Q4_0.gguf -ngl 99 --reasoning off) ;;
   qwen4) ARGS=(-m ~/.lmstudio/models/unsloth/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-UD-Q3_K_XL-00001-of-00002.gguf

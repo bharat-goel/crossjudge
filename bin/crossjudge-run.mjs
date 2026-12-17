@@ -9,7 +9,7 @@ import { nb } from "../src/nullbench.mjs";
 import { siblingCommits } from "../src/siblings.mjs";
 import { assertRegistered } from "../src/register.mjs";
 import { runPass } from "../src/run.mjs";
-import { callLocal, localUrl } from "../src/local.mjs";
+import { callLocal, localUrl, assertServed } from "../src/local.mjs";
 import { callSonnet } from "../src/sonnet.mjs";
 
 const { values: a } = parseArgs({ options: { judge: { type: "string" }, pass: { type: "string" }, limit: { type: "string" }, concurrency: { type: "string" } } });
@@ -28,13 +28,17 @@ const guard = () => {
   if (!committed || dirty) throw new Error("predictions.json must be committed, unchanged, before any judge call");
   reg = assertRegistered({ registrationPath, items, nullbenchJudgeSource: nb.judgeSource(), siblings: siblingCommits({ requireMain: true }) });
 };
+// Both local judges share one port, so check which one is actually loaded before any call.
+const servedCheck = judge === "sonnet" ? async () => {} : () => assertServed(localUrl(reg.judges[judge].port), reg.judges[judge].alias);
 const j = () => reg.judges[judge];
 const call = judge === "sonnet"
   ? (prompt) => callSonnet({ prompt, modelId: j().model })
   : (prompt) => callLocal({ url: localUrl(j().port), prompt, sampling: j().sampling });
 
-const r = await runPass({
-  judge, pass, items, call, guard,
+let r;
+try { guard(); await servedCheck(); } catch (e) { console.error(`crossjudge-run: ${e.message}`); process.exit(1); }
+r = await runPass({
+  judge, pass, items, call,
   model: () => j().model,
   ledgerPath: join(root, "runs", `${judge}-pass${pass}.jsonl`),
   limit: a.limit ? Number(a.limit) : Infinity,

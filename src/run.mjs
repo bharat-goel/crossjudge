@@ -21,6 +21,13 @@ export async function runPass({ judge, pass, items, ledgerPath, call, model, gua
   // The registration (and so the model name) is only known once the guard has read it.
   if (typeof model === "function") model = model();
 
+  try {
+    return await runInner();
+  } catch (e) {
+    return { code: 1, message: `stopped: ${e.message}`, written: 0, remaining: NaN };
+  }
+
+  async function runInner() {
   const done = doneKeys(readLedger(ledgerPath).records);
   const todo = itemsFor(judge, pass, items)
     .filter((i) => !done.has(`${judge}|${pass}|${i.id}`))
@@ -57,4 +64,5 @@ export async function runPass({ judge, pass, items, ledgerPath, call, model, gua
   const message = stop ?? `done ${written} / remaining ${remaining}`;
   log(message);
   return { code: stop ? 2 : 0, message, written, remaining };
+  }
 }

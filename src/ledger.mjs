@@ -1,12 +1,18 @@
 // One JSON line per verdict, appended as it arrives, so a crash or a usage-limit stop
 // loses nothing already graded and the next run resumes from doneKeys().
-import { appendFileSync, readFileSync, existsSync, mkdirSync } from "node:fs";
+import { appendFileSync, readFileSync, existsSync, mkdirSync, truncateSync } from "node:fs";
 import { dirname } from "node:path";
 
 export const keyOf = (r) => `${r.judge}|${r.pass}|${r.item}`;
 
 export function appendRecord(path, record) {
   mkdirSync(dirname(path), { recursive: true });
+  // A kill mid-append leaves a fragment with no newline. Drop it before appending, or the
+  // next record would be glued onto it and the ledger would become unreadable.
+  if (existsSync(path)) {
+    const text = readFileSync(path, "utf8");
+    if (text && !text.endsWith("\n")) truncateSync(path, Buffer.byteLength(text.slice(0, text.lastIndexOf("\n") + 1)));
+  }
   appendFileSync(path, JSON.stringify(record) + "\n");
 }
 

@@ -75,3 +75,16 @@ test("recordedSonnet turns reply items into Sonnet pass-1 records and skips cana
   assert.equal(out[0].verdict, true);
   assert.match(out[0].model, /not recorded/);
 });
+
+test("C1: appending after a truncated last line drops the fragment instead of gluing onto it", () => {
+  const { d, p } = tmp();
+  try {
+    appendRecord(p, rec("s/t/control/1"));
+    appendFileSync(p, '{"judge":"gem');
+    appendRecord(p, rec("s/t/control/2"));
+    appendRecord(p, rec("s/t/control/3"));
+    const { records, skippedLines } = readLedger(p);
+    assert.deepEqual(records.map((r) => r.item), ["s/t/control/1", "s/t/control/2", "s/t/control/3"]);
+    assert.equal(skippedLines, 0);
+  } finally { rmSync(d, { recursive: true }); }
+});
