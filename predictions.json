@@ -1,0 +1,97 @@
+{
+  "predictions": [
+    {
+      "id": "P1",
+      "text": "Sonnet's disagreements with outside judges are noise, not family bias",
+      "confirmedIf": "pooled (uap + otel-go): Sonnet's excess \"alone\" count is not credibly larger than both gemma's and Qwen4's (the 95% paired-bootstrap interval of Sonnet's excess minus gemma's, or of Sonnet's minus Qwen4's, reaches 0 or below)",
+      "source": "user"
+    },
+    {
+      "id": "P2",
+      "text": "No arm-specific Sonnet bias",
+      "confirmedIf": "the same holds separately for control and for treatment",
+      "source": "user, by implication: a bias in one arm is what would make Sonnet \"not fine\" for a delta"
+    },
+    {
+      "id": "P3",
+      "text": "No audit verdict flips",
+      "confirmedIf": "each skill's verdict (holds / not reproduced), from each judge's pass-1 verdicts, is the same under gemma and under Qwen4 as under Sonnet",
+      "source": "user, by implication"
+    },
+    {
+      "id": "P4",
+      "text": "Sonnet is the most accurate judge on canaries",
+      "confirmedIf": "Sonnet's pass-1 canary accuracy is at least each local judge's pass-1 canary accuracy (point estimate)",
+      "source": "mine: the capability gap should show here"
+    }
+  ],
+  "decisionRule": "A judge stands alone on a reply when the other two judges agree with each other and it differs. For each judge, its self-disagreement rate (pass 1 vs pass 2) is its noise rate; assuming the three judges err independently at those rates, compute each judge's expected alone count, and its excess: observed minus expected. Every judge has stable quirks that self-disagreement cannot see, so an excess alone is not evidence about the Claude family. Claude-specific grading = Sonnet's excess is larger than both gemma's and Qwen4's, each difference with a 95% paired bootstrap interval over replies (every draw recomputes all observed counts, noise rates and expectations) whose lower bound is above 0. Otherwise not distinguishable from generic judge disagreement. Same test split by arm.",
+  "inputsHash": "6309356bc8f505734e187bca6bb729be1d03078fde28239474a54221de403212",
+  "counts": {
+    "uap-release-analyzer": {
+      "replies": 180,
+      "canaries": 38
+    },
+    "cds-code": {
+      "replies": 120,
+      "canaries": 26
+    },
+    "otel-go": {
+      "replies": 80,
+      "canaries": 10
+    }
+  },
+  "siblings": {
+    "nullbench": "a2420dd61b9e60aecbda5c94a4ecbbd589226728",
+    "skillAudit": "d7716ea815c84d53f6f174e936d9ff7348820930"
+  },
+  "judges": {
+    "sonnet": {
+      "model": "claude-sonnet-5-5",
+      "passes": {
+        "replies": [
+          "recorded",
+          2
+        ],
+        "canaries": [
+          1,
+          2
+        ]
+      }
+    },
+    "gemma": {
+      "model": "gemma-4-12B-it-QAT-Q4_0",
+      "alias": "gemma",
+      "port": 8771,
+      "sampling": {
+        "temperature": 1,
+        "top_k": 64,
+        "top_p": 0.949999988079071,
+        "min_p": 0.05000000074505806
+      },
+      "samplingNote": "GGUF defaults differ from Google's published ones on top_p, min_p; the GGUF's are used",
+      "reasoning": "off",
+      "passes": [
+        1,
+        2
+      ]
+    },
+    "qwen4": {
+      "model": "Qwen4-35B-A3B-UD-Q3_K_XL",
+      "alias": "qwen4",
+      "port": 8771,
+      "sampling": {
+        "temperature": 1,
+        "top_p": 0.95,
+        "top_k": 20,
+        "min_p": 0
+      },
+      "reasoning": "off",
+      "passes": [
+        1,
+        2
+      ]
+    }
+  },
+  "createdAt": "2026-12-17T17:59:00.712Z"
+}
